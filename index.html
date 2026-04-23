@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>REZZA SATELLITE ULTRA FINAL</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:black;
+  color:white;
+}
+
+#map{
+  height:100vh;
+}
+
+.panel{
+  position:absolute;
+  top:10px;
+  left:10px;
+  z-index:9999;
+  background:rgba(0,0,0,0.85);
+  padding:12px;
+  border-radius:12px;
+  width:280px;
+}
+
+input,button{
+  width:100%;
+  margin-top:6px;
+  padding:7px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="panel">
+<h3>🛰️ REZZA ULTRA</h3>
+
+<input id="lat" placeholder="Latitude">
+<input id="lng" placeholder="Longitude">
+
+<button onclick="setTarget()">📍 Set Target</button>
+
+<input type="file" id="img">
+<button onclick="upload()">📸 Upload Photo</button>
+
+<button onclick="weather()">🌦️ Weather</button>
+
+<p id="info"></p>
+</div>
+
+<div id="map"></div>
+
+<script>
+
+// 🌍 MAP
+let map = L.map('map').setView([20,0],2);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:"REZZA SYSTEM"
+}).addTo(map);
+
+// 🛰️ ISS ICON
+let satIcon = L.icon({
+  iconUrl:"https://upload.wikimedia.org/wikipedia/commons/d/d0/International_Space_Station.svg",
+  iconSize:[55,55]
+});
+
+// 🛰️ SATELLITE POSITION
+let satLat = localStorage.getItem("satLat") || 20;
+let satLng = localStorage.getItem("satLng") || 0;
+
+let sat = L.marker([satLat,satLng],{icon:satIcon}).addTo(map);
+
+// 📍 TARGET LOCATION
+let target = null;
+let passTime = null;
+
+// 🛰️ ORBIT MOVEMENT
+function move(){
+
+  satLat = parseFloat(satLat) + (Math.random()-0.5)*1.3;
+  satLng = parseFloat(satLng) + (Math.random()-0.5)*1.3;
+
+  sat.setLatLng([satLat,satLng]);
+
+  localStorage.setItem("satLat",satLat);
+  localStorage.setItem("satLng",satLng);
+
+  // ⏱️ PASS CHECK
+  if(target){
+    let dist =
+      Math.sqrt(
+        Math.pow(satLat-target.lat,2)+
+        Math.pow(satLng-target.lng,2)
+      );
+
+    if(dist < 2 && !passTime){
+      passTime = new Date();
+
+      document.getElementById("info").innerText =
+      "⏱️ PASS TIME: " + passTime.toLocaleTimeString();
+
+      if(Notification.permission==="granted"){
+        new Notification("🛰️ REZZA: Satellite passed your location!");
+      }
+    }
+  }
+}
+
+setInterval(move,2000);
+
+// 📍 SET TARGET LOCATION
+function setTarget(){
+  let la = parseFloat(document.getElementById("lat").value);
+  let ln = parseFloat(document.getElementById("lng").value);
+
+  if(isNaN(la)||isNaN(ln)) return alert("Invalid coords");
+
+  target = {lat:la,lng:ln};
+  passTime = null;
+
+  map.setView([la,ln],5);
+
+  L.marker([la,ln]).addTo(map)
+  .bindPopup("📍 TARGET LOCATION")
+  .openPopup();
+
+  document.getElementById("info").innerText =
+  "🛰️ Tracking target location...";
+}
+
+// 📸 PHOTO SYSTEM
+function upload(){
+  let file = document.getElementById("img").files[0];
+  if(!file) return alert("choose image");
+
+  let r = new FileReader();
+
+  r.onload = function(e){
+    L.popup()
+    .setLatLng([satLat,satLng])
+    .setContent(`<img src="${e.target.result}" width="160"><br>🛰️ REZZA PHOTO`)
+    .openOn(map);
+  }
+
+  r.readAsDataURL(file);
+}
+
+// 🌦️ WEATHER API
+function weather(){
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${satLat}&longitude=${satLng}&current_weather=true`)
+  .then(r=>r.json())
+  .then(d=>{
+    document.getElementById("info").innerText =
+    "🌡️ "+d.current_weather.temperature+"°C";
+  });
+}
+
+// 📲 NOTIFICATIONS
+if(Notification.permission!=="granted"){
+  Notification.requestPermission();
+}
+
+</script>
+
+</body>
+</html>
